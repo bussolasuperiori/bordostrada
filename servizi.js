@@ -93,8 +93,9 @@ export const salute = {
         if (!t || !TIPI.includes(e.exerciseType) || gia(t)) continue;
         nota(`Leggo la corsa ${++viste}…`);
         let r = null;
-        try { r = leggi(testoTcx((await (await chiedi(`${p.name}:exportExerciseTcx?partialData=true`)).json()).tcxData)); }
-        catch (x) { if (x?.stato === 401 || x?.stato === 403 || x instanceof TypeError) throw x; r = dalRiassunto(e, t); }
+        try { const risposta = await chiedi(`${p.name}:exportExerciseTcx?partialData=true`).catch(x => { throw x instanceof TypeError && navigator.onLine ? {blocco: 1} : x; });
+          r = leggi(testoTcx((await risposta.json()).tcxData)); }
+        catch (x) { if (x?.stato === 401 || x?.stato === 403 || x?.blocco || x instanceof TypeError) throw x; r = dalRiassunto(e, t); }
         if (!r) { saltate++; continue; }
         const su = e.metricsSummary?.elevationGainMillimeters; if (su > 0) r.up = Math.round(su / 1e3);
         if (e.exerciseType === 'TRAIL_RUN') r.n = 'Trail'; if (e.exerciseType === 'TREADMILL') r.n = 'Tapis roulant';
@@ -109,7 +110,8 @@ export const salute = {
     if (e?.stato === 403) return 'Google Health ha rifiutato l’accesso: controlla che l’API sia attiva e di aver spuntato tutti i permessi';
     if (e?.stato === 401) return 'Permesso scaduto: tocca di nuovo Sincronizza';
     if (e?.stato) return `Google Health non risponde (errore ${e.stato}): riprova tra poco`;
-    return 'Sincronizzazione non riuscita: controlla la rete';
+    if (e?.blocco) return 'Google Health non ha consegnato il tracciato della corsa';
+    return navigator.onLine ? `Sincronizzazione non riuscita: ${String(e?.message || e).slice(0, 90)}` : 'Nessuna connessione: riprova quando torna la rete';
   },
 };
 
