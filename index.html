@@ -4,7 +4,7 @@
 <title>Bordostrada</title>
 <meta name="theme-color" content="#c2410c"><meta name="color-scheme" content="only light"><meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="icone/icona.svg"><link rel="apple-touch-icon" href="icone/icona-180.png">
-<link rel="stylesheet" href="stile.css?v=7">
+<link rel="stylesheet" href="stile.css?v=8">
 </head><body>
 <div id="entra" hidden></div>
 <div id="app" hidden>
@@ -32,8 +32,8 @@
  <p class="mut" id="rinfo" role="status"></p></section>
  <section class="in" style="display:grid;gap:16px"><label class="f" for="rk"><span>Distanza: <span class="n" id="rkl"></span></span><input type="range" id="rk" min="4" max="24" step="1"></label>
  <div class="g2"><label class="f" for="rs">Partenza<select id="rs"></select></label><label class="f" for="rd">Direzione<select id="rd"><option value="0">Nord</option><option value="90">Est</option><option value="180">Sud</option><option value="270">Ovest</option></select></label></div>
- <label class="f" for="rc" id="rcw" hidden>Coordinate (tocca la mappa o incollale da Google Maps)<input id="rc" placeholder="45.6453, 8.7710"></label>
- <div class="row"><button class="go" id="calc" hidden>Calcola percorso</button><a class="a" id="gm" target="_blank" rel="noopener">Apri in Google Maps</a><button id="sr">Salva percorso</button></div></section>
+ <label class="f" for="rc" id="rcw" hidden>Coordinate (tocca la mappa o incollale)<input id="rc" placeholder="45.6453, 8.7710"></label>
+ <div class="row"><button class="go" id="calc" hidden>Calcola percorso</button><a class="a" id="gm" target="_blank" rel="noopener">Apri in Google Maps</a><button id="sr">Salva percorso</button></div><p class="mut"><small>Per calcolare le strade, i punti del giro vanno al server di OpenStreetMap. Se parti da casa, tocca un punto vicino.</small></p></section>
  <section class="in"><h2>Salvati</h2><div id="routes"></div></section>
 </div>
 <div class="view" id="v-salute" hidden>
@@ -48,5 +48,5 @@
 <div id="toast" role="status" hidden><span></span><button>Annulla</button></div>
 <dialog id="dlg"></dialog>
 <input type="file" id="dati" accept=".json,application/json" hidden>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body></html>

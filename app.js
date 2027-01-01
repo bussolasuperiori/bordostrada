@@ -1,5 +1,5 @@
-import {archivio,mappe,salute} from './servizi.js?v=7';
-const VERSIONE=7; // da alzare a ogni pubblicazione, anche in index.html e sw.js
+import {archivio,mappe,salute} from './servizi.js?v=8';
+const VERSIONE=8; // da alzare a ogni pubblicazione, anche in index.html e sw.js
 // Tutta l'interfaccia. I dati personali non stanno qui: arrivano dall'archivio (servizi.js).
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const DAY=864e5,p2=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),dt=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)},add=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)},diff=(a,b)=>Math.round((dt(b)-dt(a))/DAY);
@@ -135,7 +135,7 @@ function dRoute(){
  if(mappe.attive){$('loop').style.display='none';$('gmap').hidden=false;$('calc').hidden=false;$('gm').style.cssText='background:var(--pan);color:var(--scuro)';mappe.disegna($('gmap'),loopPts(),giro,c=>{$('rs').value='2';$('rc').value=c.map(x=>x.toFixed(5)).join(', ');loopPts.f=1;giro=null;dRoute()}).catch(e=>toast(mappe.errore(e)))}
  $('rinfo').textContent=giro?`${num(giro.km)} km reali${giro.su!=null?`, ${giro.su} m di salita`:''}. Controlla il percorso prima di partire: alcune strade possono non avere il marciapiede.`:mappe.attive?'Tocca la mappa per spostare la partenza, poi Calcola percorso.':'Schema dei punti di passaggio. Strade e distanza reale le calcola Google Maps.';const k=+$('rk').value;$('rkl').textContent=k+' km';$('rcw').hidden=$('rs').value!=='2';const P=loopPts(),s=$('loop'),w=s.clientWidth||340,h=260,g=$('gm');
  if(!P){s.innerHTML=`<text x="${w/2}" y="130" text-anchor="middle" fill="var(--mut)" font-size="15">${['Serve almeno una corsa con il GPS','Consenti la posizione per partire da qui','Scegli il punto di partenza'][$('rs').value]}</text>`;g.removeAttribute('href')}
- else{const f=p=>p.map(x=>x.toFixed(5)).join(',');g.href=`https://www.google.com/maps/dir/?api=1&origin=${f(P[0])}&destination=${f(P[0])}&waypoints=${encodeURIComponent(P.slice(1).map(f).join('|'))}&travelmode=walking`;
+ else{const f=p=>p.map(x=>x.toFixed(5)).join(',');g.href=`https://www.google.com/maps/dir/?api=1&origin=${f(giro?giro.linea[0]:P[0])}&destination=${f(giro?giro.linea[0]:P[0])}&waypoints=${encodeURIComponent((giro?mappe.tappe(giro.linea):P.slice(1)).map(f).join('|'))}&travelmode=walking`;
  s.innerHTML=line([...P,P[0]],w,h,42,q=>`<polygon points="${q.join(' ')}" fill="var(--hot)" fill-opacity=".12" stroke="var(--hot)" stroke-width="6" stroke-linejoin="round"/>`+q.slice(0,4).map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${i?9:12}" fill="${i?'var(--hot)':'#1f9d55'}"/>`).join(''))+`<g transform="translate(${w-30} 34)" fill="var(--ink)"><path d="M0 -14l7 18-7-5-7 5z"/><text y="22" text-anchor="middle" font-size="14">N</text></g><text x="16" y="${h-14}" fill="var(--mut)" font-size="14">Il punto verde è la partenza</text>`}
  $('routes').innerHTML=S.routes.map((r,i)=>`<div class="dayr" style="grid-template-columns:1fr auto auto"><span>${esc(r.n)}</span><button data-ro="${i}">Usa</button><button data-rx="${i}">Elimina</button></div>`).join('')||'<p class="mut">Ancora nessuno. Scegli distanza e direzione, poi Salva percorso.</p>'}
 // ---------- salute

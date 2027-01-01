@@ -1,5 +1,5 @@
-// Accesso, archivio, Google Health e Google Maps.
-import {firebase as conf, chiaveMappe} from './config.js';
+// Accesso, archivio, Google Health e mappe.
+import {firebase as conf} from './config.js';
 const V = 'https://www.gstatic.com/firebasejs/12.9.0/';
 const attivo = !!conf.apiKey;
 let A, F, auth, db, utente = null, token = null, scade = 0, stacca = [];
@@ -128,45 +128,59 @@ export const salute = {
   },
 };
 
-// ---------- Google Maps
+// ---------- mappe: OpenStreetMap con Leaflet, percorsi a piedi dal server FOSSGIS (al massimo una richiesta al secondo)
 let pronta, mappa, segni = [], tocca;
 const libreria = () => pronta ||= new Promise((ok, no) => {
-  window.mappePronte = ok; window.gm_authFailure = () => archivioErroreMappe();
-  const s = document.createElement('script'); s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(chiaveMappe)}&v=weekly&loading=async&language=it&callback=mappePronte`;
-  s.onerror = () => { pronta = null; no({mappe: 1}); }; document.head.append(s);
+  const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'leaflet.css'; document.head.append(c);
+  const s = document.createElement('script'); s.src = 'leaflet.js'; s.onload = ok;
+  s.onerror = () => { pronta = null; s.remove(); no({mappe: 1}); }; document.head.append(s);
 });
-const archivioErroreMappe = () => cb?.errore('Google Maps ha rifiutato la chiave: controlla restrizioni e fatturazione');
-const ll = p => ({lat: p[0], lng: p[1]}), OPZ = {disableDefaultUI: true, zoomControl: true, gestureHandling: 'greedy', clickableIcons: false};
-const inquadra = (m, pts) => { const b = new google.maps.LatLngBounds(); pts.forEach(p => b.extend(p)); m.fitBounds(b, 28); };
-const cerchio = (m, p, c) => new google.maps.Marker({map: m, position: p, icon: {path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: c, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3}});
-const linea = (m, path) => new google.maps.Polyline({map: m, path, strokeColor: '#e8500f', strokeWeight: 5});
+const crea = (el, opz) => {
+  const m = L.map(el, {attributionControl: false, ...opz});
+  L.control.attribution({prefix: false}).addTo(m);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(m);
+  return m;
+};
+const cerchio = (m, p, c) => L.circleMarker(p, {radius: 8, color: '#fff', weight: 3, fillColor: c, fillOpacity: 1}).addTo(m);
+const linea = (m, P) => L.polyline(P, {color: '#e8500f', weight: 5}).addTo(m);
+const metri = (a, b) => { const r = Math.PI / 180, x = Math.sin((b[0] - a[0]) * r / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin((b[1] - a[1]) * r / 2) ** 2; return 12742e3 * Math.asin(Math.sqrt(x)); };
+const lungo = P => P.reduce((a, p, i) => i ? a + metri(P[i - 1], p) : 0, 0);
+// Toglie i tratti di andata e ritorno sulla stessa strada, che nascono quando un punto cade in una via chiusa.
+const senzaVicoli = P => { const o = []; for (const p of P) { const a = o.at(-1), b = o.at(-2); if (a && metri(a, p) < .5) continue; if (b && metri(b, p) < .5) o.pop(); else o.push(p); } return o; };
+const attesa = ms => new Promise(r => setTimeout(r, ms));
+
 export const mappe = {
-  attive: !!chiaveMappe,
-  async corsa(el, pts) { await libreria(); if (!el.isConnected) return; const P = pts.map(ll), m = new google.maps.Map(el, OPZ); linea(m, P); cerchio(m, P.at(-1), '#1b1a17'); cerchio(m, P[0], '#1f9d55'); inquadra(m, P); },
+  attive: true,
+  async corsa(el, pts) {
+    await libreria(); if (!el.isConnected) return;
+    const P = pts.map(p => [p[0], p[1]]), m = crea(el, {dragging: !L.Browser.mobile, scrollWheelZoom: false}), l = linea(m, P);
+    m.fitBounds(l.getBounds(), {padding: [24, 24]}); cerchio(m, P.at(-1), '#1b1a17'); cerchio(m, P[0], '#1f9d55');
+  },
   async disegna(el, P, giro, suTocco) {
     await libreria(); tocca = suTocco;
-    if (!mappa) { mappa = new google.maps.Map(el, {...OPZ, center: {lat: 45.65, lng: 8.79}, zoom: 11}); mappa.addListener('click', e => tocca([e.latLng.lat(), e.latLng.lng()])); }
-    segni.forEach(s => s.setMap(null)); segni = [];
-    if (giro) { segni = [linea(mappa, giro.linea), cerchio(mappa, giro.linea[0], '#1f9d55')]; inquadra(mappa, giro.linea); }
-    else if (P) { segni = [cerchio(mappa, ll(P[0]), '#1f9d55')]; mappa.setCenter(ll(P[0])); mappa.setZoom(13); }
+    if (!mappa) { mappa = crea(el, {}); mappa.setView([45.65, 8.79], 11); mappa.on('click', e => tocca([e.latlng.lat, e.latlng.lng])); }
+    mappa.invalidateSize(); segni.forEach(s => s.remove()); segni = [];
+    if (giro) { const l = linea(mappa, giro.linea); segni = [l, cerchio(mappa, giro.linea[0], '#1f9d55')]; mappa.fitBounds(l.getBounds(), {padding: [24, 24]}); }
+    else if (P) { segni = [cerchio(mappa, P[0], '#1f9d55')]; mappa.setView(P[0], 13); }
   },
   // Chiede l'anello e lo allarga o stringe finché la distanza vera è entro il 5% (al massimo 4 richieste).
   async anello(punti, km, scala) {
     let f = 1, migliore = null;
     for (let i = 0; i < 4; i++) {
-      scala(f); const P = punti().map(p => ({location: {latLng: {latitude: p[0], longitude: p[1]}}}));
-      const r = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Goog-Api-Key': chiaveMappe, 'X-Goog-FieldMask': 'routes.distanceMeters,routes.polyline.geoJsonLinestring'},
-        body: JSON.stringify({origin: P[0], destination: P[0], intermediates: P.slice(1).map(p => ({...p, via: true})), travelMode: 'WALK', polylineEncoding: 'GEO_JSON_LINESTRING', languageCode: 'it'})});
-      if (!r.ok) throw {mappe: r.status};
-      const x = (await r.json()).routes?.[0]; if (!x) throw {vuoto: 1};
-      const g = {km: x.distanceMeters / 1e3, f, linea: x.polyline.geoJsonLinestring.coordinates.map(c => ({lat: c[1], lng: c[0]}))}, err = Math.abs(g.km - km) / km;
-      if (!migliore || err < Math.abs(migliore.km - km) / km) migliore = g;
+      if (i) await attesa(1100);
+      scala(f); const P = punti(), via = [...P, P[0]].map(p => p[1].toFixed(5) + ',' + p[0].toFixed(5)).join(';');
+      const r = await fetch(`https://routing.openstreetmap.de/routed-foot/route/v1/foot/${via}?overview=full&geometries=geojson&continue_straight=true`);
+      if (!r.ok && r.status !== 400) { if (migliore) break; throw {mappe: r.status}; }
+      const x = r.ok && (await r.json()).routes?.[0]; if (!x) { if (migliore) break; throw {vuoto: 1}; }
+      const linea = senzaVicoli(x.geometry.coordinates.map(c => [c[1], c[0]])), g = {km: lungo(linea) / 1e3, f, linea}, err = Math.abs(g.km - km) / km;
+      if (g.km > .5 && (!migliore || err < Math.abs(migliore.km - km) / km)) migliore = g;
       if (err < .05) break;
-      f = Math.min(3, Math.max(.2, f * km / g.km));
+      f = Math.min(3, Math.max(.2, f * Math.min(2, km / Math.max(g.km, .1))));
     }
-    scala(migliore.f);
-    try { await libreria(); const {results} = await new google.maps.ElevationService().getElevationAlongPath({path: migliore.linea.filter((_, i, a) => i % Math.ceil(a.length / 250) === 0), samples: 200}); let su = 0, rif = results[0].elevation; for (const {elevation: e} of results) { if (e - rif > 2) { su += e - rif; rif = e; } else if (e < rif) rif = e; } migliore.su = Math.round(su); } catch {}
-    return migliore;
+    if (!migliore) throw {vuoto: 1};
+    scala(migliore.f); return migliore;
   },
-  errore: e => e?.vuoto ? 'Nessuna strada trovata: cambia direzione o partenza' : e?.mappe === 403 ? 'Google Maps ha rifiutato la richiesta: controlla chiave e API attive' : 'Mappa non disponibile: controlla la rete',
+  // Punti equidistanti lungo il giro: Google Maps ne accetta al massimo 9.
+  tappe(linea, n = 8) { const T = lungo(linea), o = []; let d = 0; for (let i = 1; i < linea.length && o.length < n; i++) { d += metri(linea[i - 1], linea[i]); if (d >= T * (o.length + 1) / (n + 1)) o.push(linea[i]); } return o; },
+  errore: e => e?.vuoto ? 'Nessuna strada trovata: cambia direzione o partenza' : e?.mappe === 429 ? 'Troppe richieste: riprova tra un minuto' : navigator.onLine ? 'Mappa non disponibile: riprova tra poco' : 'Nessuna connessione: la mappa torna con la rete',
 };

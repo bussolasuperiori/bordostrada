@@ -24,12 +24,9 @@ Su console.cloud.google.com, con lo stesso progetto selezionato:
 
 Alla prima sincronizzazione Google avvisa che l'app non è verificata: è normale per un'app personale. Spunta tutti i permessi richiesti.
 
-## 3. Google Maps (facoltativo, richiede la fatturazione attiva)
+## 3. Mappe
 
-1. Attiva **Maps JavaScript API**, **Routes API** ed **Elevation API**.
-2. Crea una chiave API e limitala: siti web `https://bussolasuperiori.github.io/bordostrada/*` e solo le tre API sopra.
-3. Imposta quote giornaliere basse (per esempio 100 richieste) e un avviso di budget.
-4. Incolla la chiave in `config.js`.
+Non serve nessuna chiave. Le mappe sono di OpenStreetMap (Leaflet 1.9.4, in `leaflet.js`) e i percorsi a piedi arrivano da routing.openstreetmap.de, al massimo una richiesta al secondo. La scritta "© OpenStreetMap" sulla mappa è obbligatoria.
 
 ## 4. Pubblicazione
 
@@ -39,6 +36,6 @@ Indirizzo: https://bussolasuperiori.github.io/bordostrada/
 ## File
 
 - `app.js` interfaccia e piano di allenamento
-- `servizi.js` accesso, archivio, Google Health, Google Maps
+- `servizi.js` accesso, archivio, Google Health, mappe
 - `config.js` valori del progetto
 - `firestore.rules` regole di accesso ai dati
