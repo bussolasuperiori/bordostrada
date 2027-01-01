@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bordostrada</title>
+<meta name="theme-color" content="#c2410c"><meta name="color-scheme" content="only light"><meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="icone/icona.svg"><link rel="apple-touch-icon" href="icone/icona-180.png">
+<link rel="stylesheet" href="stile.css">
+</head><body>
+<div id="entra" hidden></div>
+<div id="app" hidden>
+<header><div class="row sp"><span class="logo"><svg width="32" height="32" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#c2410c"/><g stroke="#fff" stroke-width="30" fill="none" stroke-linecap="round"><path d="M112 104v304M208 408c0-120 144-74 144-180"/><circle cx="352" cy="164" r="62"/></g></svg><span>Bordo<em>strada</em></span></span><span class="row" style="flex-wrap:nowrap"><button id="sinc" aria-label="Sincronizza le corse da Google Health"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 00-14.500-4L3 9.500M3 4v5.500h5.500M4 13a8 8 0 0014.500 4L21 14.500M21 20v-5.500h-5.500"/></svg></button><button id="set">Profilo</button></span></div></header><p class="avviso" id="prova" hidden style="margin-top:14px">Modalità prova: i dati restano in questo browser finché non colleghi Firebase.</p><main>
+<div class="view" id="v-oggi">
+ <div class="band"><h1 id="day"></h1><p id="todo"></p></div>
+ <section class="in"><div class="row sp"><h2>La tua settimana</h2><span class="chip" id="cd"></span></div><svg id="ridge" role="img" aria-label="Chilometri della settimana, giorno per giorno"></svg></section>
+ <section class="in sess" id="today"></section>
+ <section class="in"><div class="row sp"><h2 id="mt"></h2><span class="n mut" id="mc"></span></div><div id="meals"></div><div class="row" style="margin-top:14px"><button id="flip">Scambia pranzo e cena</button><button id="swd">Cambia giornata</button></div><p class="mut" id="tip" style="margin-top:12px"></p></section>
+ <div id="feed"></div>
+</div>
+<div class="view" id="v-corse" hidden>
+ <section class="in top"><div class="row sp"><h1>Corse</h1><button id="imp">Importa file</button></div><input type="file" id="file" multiple accept=".tcx,.gpx,.xml" hidden>
+ <div class="kp" id="kp"></div><svg id="wk" style="display:block;width:100%;height:180px" role="img" aria-label="Chilometri nelle ultime 12 settimane"></svg></section>
+ <section class="in"><h2>Corri abbastanza piano?</h2><div class="mix" id="mix"></div><p id="mixt"></p></section>
+ <section class="in"><h2>Record sui tuoi dati</h2><div class="rec" id="rec"></div></section>
+ <section class="in"><h2>Tutte le uscite</h2><div id="runs"></div></section>
+</div>
+<div class="view" id="v-piano" hidden>
+ <section class="in top"><div class="row sp"><h1>Piano</h1><button class="go" id="newp">Nuovo piano</button></div><p id="pinfo" style="margin-top:8px"></p><div class="weeks" id="weeks"></div></section>
+ <section class="in"><div class="row sp"><h2 id="wt"></h2><span class="mut" id="wkm"></span></div><div id="wd"></div></section>
+</div>
+<div class="view" id="v-percorsi" hidden>
+ <section class="in top"><h1>Percorsi</h1><svg id="loop" role="img" aria-label="Schema dell'anello"></svg><div id="gmap" hidden></div>
+ <p class="mut" id="rinfo" role="status"></p></section>
+ <section class="in" style="display:grid;gap:16px"><label class="f" for="rk"><span>Distanza: <span class="n" id="rkl"></span></span><input type="range" id="rk" min="4" max="24" step="1"></label>
+ <div class="g2"><label class="f" for="rs">Partenza<select id="rs"></select></label><label class="f" for="rd">Direzione<select id="rd"><option value="0">Nord</option><option value="90">Est</option><option value="180">Sud</option><option value="270">Ovest</option></select></label></div>
+ <label class="f" for="rc" id="rcw" hidden>Coordinate (tocca la mappa o incollale da Google Maps)<input id="rc" placeholder="45.6453, 8.7710"></label>
+ <div class="row"><button class="go" id="calc" hidden>Calcola percorso</button><a class="a" id="gm" target="_blank" rel="noopener">Apri in Google Maps</a><button id="sr">Salva percorso</button></div></section>
+ <section class="in"><h2>Salvati</h2><div id="routes"></div></section>
+</div>
+<div class="view" id="v-salute" hidden>
+ <section class="in top"><div class="row sp"><h1>Salute</h1><button class="go" id="addw2">Registra peso</button></div><div class="kp" id="bk"></div><svg id="wc" style="width:100%;height:210px;display:block" role="img" aria-label="Andamento del peso"></svg><p class="mut"><small>I punti sono le pesate, la linea è la media dei 7 giorni: conta la linea.</small></p></section>
+ <section class="in"><div class="row sp"><h2>Visita dal nutrizionista</h2><span class="chip" id="vc"></span></div><p id="vt" style="margin:10px 0 14px"></p><button class="go" id="vb">Copia riepilogo</button></section>
+ <section class="in"><h2>Aderenza al piano alimentare</h2><div class="bars" id="ad" style="margin-top:14px"></div></section>
+ <section class="in"><h2>Menu della settimana</h2><div class="row" id="pms" style="margin:12px 0"></div><p class="mut" id="pmt"></p><div id="opts"></div></section>
+</div>
+</main>
+<nav aria-label="Sezioni"><div id="nav"></div></nav>
+</div>
+<div id="toast" role="status" hidden><span></span><button>Annulla</button></div>
+<dialog id="dlg"></dialog>
+<input type="file" id="dati" accept=".json,application/json" hidden>
+<script type="module" src="app.js"></script>
+</body></html>
