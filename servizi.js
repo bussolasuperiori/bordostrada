@@ -107,7 +107,9 @@ export const salute = {
         catch (x) { if (x?.stato === 401 || x?.stato === 403 || x?.blocco || x instanceof TypeError) throw x; r = dalRiassunto(e, t); }
         if (!r) { saltate++; continue; }
         // dove Google dà il totale, si usa il suo: così i numeri coincidono con Google Health
-        const gm = e.metricsSummary || {}; if (+gm.averageHeartRateBeatsPerMinute > 0) r.hr = Math.round(gm.averageHeartRateBeatsPerMinute); r.pz = 1;
+        const gm = e.metricsSummary || {}; if (+gm.averageHeartRateBeatsPerMinute > 0) r.hr = Math.round(gm.averageHeartRateBeatsPerMinute);
+        if (r.hr && r.hr < 90) { r.hr = 0; r.hz = []; } // media impossibile correndo: sensore non a contatto
+        r.pz = 2;
         const su = e.metricsSummary?.elevationGainMillimeters; if (su > 0) r.up = Math.round(su / 1e3);
         if (e.exerciseType === 'TRAIL_RUN') r.n = 'Trail'; if (e.exerciseType === 'TREADMILL') r.n = 'Tapis roulant';
         una(r);
