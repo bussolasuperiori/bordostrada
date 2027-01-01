@@ -1,5 +1,5 @@
-import {archivio,mappe,salute} from './servizi.js?v=6';
-const VERSIONE=6; // da alzare a ogni pubblicazione, anche in index.html e sw.js
+import {archivio,mappe,salute} from './servizi.js?v=7';
+const VERSIONE=7; // da alzare a ogni pubblicazione, anche in index.html e sw.js
 // Tutta l'interfaccia. I dati personali non stanno qui: arrivano dall'archivio (servizi.js).
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const DAY=864e5,p2=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),dt=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)},add=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)},diff=(a,b)=>Math.round((dt(b)-dt(a))/DAY);
@@ -33,6 +33,17 @@ function makePlan(o){
  out.push({id:'race',date:o.date,t:'gara',km:rk,n:o.name||'Gara',p:rp,d:`Obiettivo ${dur(o.time)}, passo ${pace(rp)}/km. Primi 2 km più lenti di 5 secondi.`});
  return{o,s0,W,ses:out.filter((x,i,a)=>a.findIndex(y=>y.date===x.date&&(y.id==='race'||y===x))===i||x.id==='race')}
 }
+// ---------- strategia di gara
+// Scarto in secondi dal passo obiettivo, km per km. Novara: dal tracciato omologato 2026 (giro unico).
+const PERCORSI=[{re:/novara/i,goal:21,sc:[4,7,0,-1,-1,-3,0,0,0,0,0,1,4,2,-3,-3,-2,-2,-2,-2,1],note:{2:'Salita leggera: non inseguire il passo',6:'Scende: lascia andare',7:'Molte curve fino all’11: taglia le traiettorie',12:'Sale fino al 14: guarda il battito, non il passo',15:'Scende: qui riprendi il ritmo',17:'Piatto: comincia la gara vera',21:'Ultimo tratto in leggera salita'}}];
+function passaggi(o){const L=KM[o.goal],rp=o.time/L,c=PERCORSI.find(c=>c.goal===o.goal&&c.re.test(o.name||'')),n=Math.floor(L),sc=c?.sc||[...Array(n)].map((_,i)=>i<2?4:i>=n-4?-2:0);let t=0;
+ const km=sc.map((x,i)=>({k:i+1,p:rp+x,t:t+=rp+x,nota:c?.note[i+1]||''}));if(L>n){km.push({k:L,p:(o.time-t)/(L-n),t:o.time,nota:'Arrivo'})}else{const e=(o.time-t)/n;km.forEach((x,i)=>{x.p+=e;x.t+=e*(i+1)})}return{km,c}}
+function strategia(){const o=S.plan.o,{km,c}=passaggi(o),rp=o.time/KM[o.goal],kg=[...S.w].sort((a,b)=>a.d<b.d?-1:1).at(-1)?.k,g=(x,r=10)=>Math.round(kg*x/r)*r,z=S.zones,gel=o.goal===21?{7:'Gel 1, con acqua',14:'Gel 2, con acqua'}:{};
+ sheet(`<div class="c"><div class="row sp"><h2>Strategia di gara</h2><button data-x>Chiudi</button></div><p>${esc(o.name||'Gara')}: <b>${dur(o.time)}</b>, ${pace(rp)}/km.${c?' Passaggi adattati al tracciato del 2026: controlla che il percorso sia lo stesso.':''}</p>
+ <table class="pas"><thead><tr><th>Km</th><th>Passo</th><th>Orologio</th><th>Cosa fare</th></tr></thead><tbody>${km.map(x=>`<tr${x.k%5===0||x.k%1?' class="ch"':''}><td>${x.k%1?num(x.k,1):x.k}</td><td>${x.k%1?'':pace(x.p)}</td><td>${dur(x.t)}</td><td>${[x.nota,gel[x.k]&&`<b>${gel[x.k]}</b>`].filter(Boolean).join('. ')}</td></tr>`).join('')}</tbody></table>
+ <div><h3>Battito</h3><p>Fino a metà gara resta sotto ${z[3]-4} bpm. Se superi ${z[3]} prima dei due terzi, rallenta di 8 secondi al km e tieni quel passo fino in fondo.</p></div>
+ ${o.goal===21?`<div><h3>Mangiare e bere</h3><p>${kg?`<b>Giorno prima:</b> circa ${g(6,50)}–${g(7,50)} g di carboidrati, divisi nei pasti, con poche fibre e pochi grassi. <b>Colazione</b>, 2 ore e mezza o 3 prima del via: circa ${g(1.5)} g di carboidrati, solo cibi già provati.`:'Registra il peso in Salute per avere le quantità.'}</p><p><b>In gara:</b> un gel da 25 g ai km 7 e 14, due o tre sorsi d’acqua a ogni ristoro. Provali prima nei lunghi.</p></div>`:''}
+ <p class="mut">Dolore al petto, capogiri o respiro che non torna normale: fermati e chiama l’assistenza.</p></div>`)}
 // ---------- dati di esempio
 const PN={mix:'Mix',lug:'Luglio 2026',dic:'Dicembre 2025'};
 let S,tab='oggi',selW=null;
@@ -110,7 +121,7 @@ function showRun(r){const mxs=Math.max(...r.sp.map(x=>x.s),1),mn=Math.min(...r.s
  <button data-del="${esc(r.id)}">Elimina corsa</button></div>`);if($('rmap'))mappe.corsa($('rmap'),r.pts).catch(()=>{const m=$('rmap');if(m)m.outerHTML=trace(r,360,260,'track')})}
 function dPlan(){const P=S.plan,o=P.o,cur=Math.floor(diff(P.s0,mon(today()))/7);if(selW===null||selW>=P.W)selW=Math.max(0,Math.min(P.W-1,cur));
  const km=w=>P.ses.filter(x=>x.date>=add(P.s0,w*7)&&x.date<add(P.s0,w*7+7)).reduce((a,x)=>a+(runOn(x.date)?.km??x.km),0)+S.runs.filter(r=>r.date>=add(P.s0,w*7)&&r.date<add(P.s0,w*7+7)&&!P.ses.some(x=>x.date===r.date)).reduce((a,r)=>a+r.km,0),K=[...Array(P.W)].map((_,w)=>km(w)),mx=Math.max(...K);
- $('pinfo').innerHTML=`<b>${esc(o.name||'Gara')}</b>, ${fd(o.date,{day:'numeric',month:'long',year:'numeric'})}. Obiettivo ${dur(o.time)} (${pace(o.time/KM[o.goal])}/km), ${o.days} uscite a settimana.`;
+ $('pinfo').innerHTML=`<b>${esc(o.name||'Gara')}</b>, ${fd(o.date,{day:'numeric',month:'long',year:'numeric'})}. Obiettivo ${dur(o.time)} (${pace(o.time/KM[o.goal])}/km), ${o.days} uscite a settimana.<br><button id="strat" style="margin-top:12px">Strategia di gara</button>`;$('strat').onclick=strategia;
  $('weeks').innerHTML=K.map((k,w)=>`<button data-w="${w}" aria-pressed="${w===selW}" aria-label="Settimana ${w+1}, ${num(k,0)} km"><span class="n">${num(k,0)}</span><i style="height:${k/mx*95}px"></i>${w+1}</button>`).join('');
  const a=add(P.s0,selW*7),T=today();$('wt').textContent=`Settimana ${selW+1} di ${P.W}`;$('wkm').textContent=`${num(K[selW],0)} km${selW===P.W-1?' con la gara':selW===P.W-2?', riduzione':selW%4===3?', scarico':''}`;
  $('wd').innerHTML=[...Array(7)].map((_,i)=>{const d=add(a,i),s=P.ses.find(x=>x.date===d),r=runOn(d),k=r?.km??s?.km,ok=r||s?.ok,g=`<span class="g">${DD[i]} ${dt(d).getDate()}</span>${d===T?' <span class="chip">oggi</span>':''}`;if(!k)return`<div class="imp rip"><i></i><span class="g">${DD[i]} ${dt(d).getDate()}</span><span>${d<T?'Nessuna corsa':'Riposo'}</span></div>`;
