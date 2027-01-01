@@ -1,5 +1,5 @@
-import {archivio,mappe,salute} from './servizi.js?v=5';
-const VERSIONE=5; // da alzare a ogni pubblicazione, anche in index.html e sw.js
+import {archivio,mappe,salute} from './servizi.js?v=6';
+const VERSIONE=6; // da alzare a ogni pubblicazione, anche in index.html e sw.js
 // Tutta l'interfaccia. I dati personali non stanno qui: arrivano dall'archivio (servizi.js).
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const DAY=864e5,p2=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),dt=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)},add=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)},diff=(a,b)=>Math.round((dt(b)-dt(a))/DAY);
@@ -12,14 +12,14 @@ const KM={5:5,10:10,21:21.0975};
 // ---------- piano
 function makePlan(o){
  const s0=mon(today()),W=Math.floor(diff(s0,o.date)/7)+1,rk=KM[o.goal],rp=o.time/rk,half=rp*Math.pow(21.0975/rk,.06),ten=rp*Math.pow(10/rk,.06);
- const P={easy:half*1.25,thr:half*.985,int:ten*.97,race:rp},long=(o.long+7)%7,cap={5:13,10:17,21:20}[o.goal],out=[];
- const offs={3:[-5,-3],4:[-5,-4,-2],5:[-5,-4,-2,-1],6:[-6,-5,-4,-2,-1]}[o.days];let base=o.km;
+ const P={easy:half*1.18,thr:half*.985,int:ten*.97,race:rp},long=(o.long+7)%7,cap={5:13,10:17,21:20}[o.goal],out=[];
+ const offs={3:[-5,-3],4:[-5,-3,-1],5:[-5,-4,-2,-1],6:[-6,-5,-4,-2,-1]}[o.days];let base=o.km;const una=o.days===4;
  for(let w=0;w<W;w++){
   const left=W-1-w,ws=add(s0,w*7);let k=base;
-  if(left===0)k=base*.45;else if(left===1)k=base*.68;else if(w%4===3)k=base*.75;else if(w>0)base=Math.min(base*1.07,Math.max(o.km,o.km*1.45)),k=base;
-  const L=left===0?0:Math.round(Math.min(cap,k*.34)),q=Math.max(3,Math.min(6,4+Math.floor(w/3)-(w%4===3?1:0)-(left<2?1:0))),th=Math.max(4,Math.min(10,5+Math.floor(w/3)-(left<2?2:0)));
-  const ses=offs.filter(f=>left||f!==-1).map(f=>{const d=((long+f)%7+7)%7,date=add(ws,d);let t=f===-5?'rip':f===-2?'sog':'len';if(o.days===3&&f===-5&&w%2)t='sog';if(!left)t=f===-5?'rg':'len';
-   if(t!=='len'&&date===today()){const y=S.runs.find(r=>r.date===add(date,-1)),all=y?.hz.reduce((a,x)=>a+x[1],0),hard=y?.hz.filter(x=>x[0]>S.zones[1]).reduce((a,x)=>a+x[1],0);if(all&&hard/all>.25)t='len'}return{d,t}});const rgk=o.goal===21&&W>=4?({2:8,3:6}[left]||0):0;
+  if(left===0)k=base*.45;else if(left===1)k=base*.68;else if(w%4===3&&left>3)k=base*.75;else if(w>0&&left>3)base=Math.min(base*1.07,Math.max(o.km,o.km*1.45)),k=base;
+  const L=left===0?0:Math.round(Math.min(cap,k*(una?.43:.34)*(w?1:.9))),q=Math.max(3,Math.min(6,4+Math.floor(w/3)-(w%4===3?1:0)-(left<2?1:0)+una)),th=Math.max(4,Math.min(10,5+Math.floor(w/3)-(left<2?2:0)+2*una));
+  const ses=offs.filter(f=>left||f!==-1).map(f=>{const d=((long+f)%7+7)%7,date=add(ws,d);let t=f===-5?'rip':f===-2?'sog':'len';if(o.days===3&&f===-5&&w%2)t='sog';if(una&&f===-5&&left%2===0)t='sog';if(!left)t=f===-5?'rg':'len';
+   if(t!=='len'&&date===today()){const y=S.runs.find(r=>r.date===add(date,-1)),all=y?.hz.reduce((a,x)=>a+x[1],0),hard=y?.hz.filter(x=>x[0]>S.zones[1]).reduce((a,x)=>a+x[1],0);if(all&&hard/all>.25)t='len'}return{d,t}});const rgk=o.goal===21&&W>=4?({1:3,2:8,3:6}[left]||0):0;
   let qk=0;ses.forEach(x=>{if(x.t==='rip')qk+=x.km=Math.round(3.5+q*1.4);if(x.t==='sog')qk+=x.km=th+3;if(x.t==='rg')qk+=x.km=6});
   const e=ses.filter(x=>x.t==='len');e.forEach((x,i)=>x.km=left===0?(i?4:5):Math.max(4,Math.min(12,Math.round((k-L-qk)/e.length))));
   if(L)ses.push({d:long,t:'lun',km:L});
@@ -27,9 +27,9 @@ function makePlan(o){
    out.push({id:'s'+w+x.d,date,t:x.t,km:x.km,...({
     rip:{n:`${q}×1000 m`,p:P.int,d:`2 km facili, poi ${q}×1000 a ${pace(P.int-4)}–${pace(P.int+4)}/km con 400 m di recupero lento, 1,5 km facili. La prima falla al limite lento.`},
     sog:{n:`Medio ${th} km`,p:P.thr,d:`1,5 km facili, ${th} km a ${pace(P.thr-4)}–${pace(P.thr+5)}/km, 1,5 km facili.`},
-    len:{n:'Corsa lenta',p:P.easy,hr:c[1],d:`Resta tra ${c[0]} e ${c[1]} bpm. Passo indicativo ${pace(P.easy-10)}–${pace(P.easy+20)}/km.`},
+    len:{n:'Corsa lenta',p:P.easy,hr:c[1],d:`Resta sotto ${c[1]} bpm, anche se ti sembra troppo piano. Passo indicativo ${pace(P.easy-10)}–${pace(P.easy+20)}/km.`},
     rg:{n:'3×1000 m a ritmo gara',p:P.race,d:`1,5 km facili, 3×1000 a ${pace(P.race)}/km con 400 m lenti, 1 km facile. Serve solo a fissare il passo.`},
-    lun:rgk?{n:'Lungo con ritmo gara',p:P.race,d:`${x.km-rgk-1} km lenti, poi ${rgk} km a ${pace(P.race-3)}–${pace(P.race+4)}/km, 1 km facile. Nel finale non superare ${c[2]} bpm.`}:{n:'Lungo',p:P.easy*.98,hr:c[1],d:`Parti piano e tieni il battito sotto ${c[1]} bpm. Passo indicativo ${pace(P.easy-15)}–${pace(P.easy+15)}/km.`}})[x.t]})})}
+    lun:rgk?{n:'Lungo con ritmo gara',p:P.race,d:`${x.km-rgk-1} km lenti, poi ${rgk} km a ${pace(P.race-3)}–${pace(P.race+4)}/km, 1 km facile. Se superi ${c[3]} bpm torna al passo lento.`}:{n:'Lungo',p:P.easy*.98,hr:c[1],d:`Parti piano e tieni il battito sotto ${c[1]} bpm. Passo indicativo ${pace(P.easy-15)}–${pace(P.easy+15)}/km.`}})[x.t]})})}
  out.push({id:'race',date:o.date,t:'gara',km:rk,n:o.name||'Gara',p:rp,d:`Obiettivo ${dur(o.time)}, passo ${pace(rp)}/km. Primi 2 km più lenti di 5 secondi.`});
  return{o,s0,W,ses:out.filter((x,i,a)=>a.findIndex(y=>y.date===x.date&&(y.id==='race'||y===x))===i||x.id==='race')}
 }
@@ -147,7 +147,7 @@ $('set').onclick=()=>{const z=S.zones;sheet(`<form id="fs"><h2>Profilo</h2>${F('
  $('esp').onclick=esporta;$('ripr').onclick=()=>{shut();$('dati').click()};if($('esci'))$('esci').onclick=()=>archivio.esci();
  $('fs').onsubmit=e=>{e.preventDefault();const h=$('hg').value?num2($('hg').value):null,n=[0,1,2,3].map(i=>+$('z'+i).value);if(h&&!(h>100&&h<230))return $('er').textContent='L’altezza va in centimetri, per esempio 178.';if(n.some((x,i)=>!(x>60&&x<230)||i&&x<=n[i-1]))return $('er').textContent='I limiti del battito devono crescere dal primo all’ultimo.';const vs=$('vs').value;shut();change('Profilo salvato',()=>{S.height=h;S.zones=n;S.visit=vs})};
 };
-$('newp').onclick=()=>{const o=S.plan.o,t=today(),l=S.runs.filter(r=>diff(r.date,t)<28).reduce((a,r)=>a+r.km,0)/4;sheet(`<form id="fp"><h2>Nuovo piano</h2>${F('pn','Nome della gara',`value="${esc(o.name)}" maxlength="40"`)}<div class="g2"><label class="f" for="pg">Distanza<select id="pg"><option value="5">5 km</option><option value="10">10 km</option><option value="21" selected>Mezza maratona</option></select></label>${F('pd','Data',`type="date" required min="${add(t,28)}" max="${add(t,182)}" value="${o.date}"`)}${F('pt','Tempo obiettivo (h:mm:ss)',`required value="1:34:00"`)}${F('pk','Km a settimana ora',`type="number" min="10" max="120" required value="${Math.max(Math.round(l),o.km)}"`)}<label class="f" for="pu">Uscite a settimana<select id="pu"><option>3</option><option>4</option><option selected>5</option><option>6</option></select></label><label class="f" for="pl">Giorno del lungo<select id="pl"><option value="5">Sabato</option><option value="6" selected>Domenica</option></select></label></div><p class="mut">I km crescono del 7% a settimana, con uno scarico ogni quattro e due settimane di riduzione prima della gara.</p><p id="er" role="alert"></p>${foot('Crea piano')}</form>`);
+$('newp').onclick=()=>{const o=S.plan.o,t=today(),l=S.runs.filter(r=>diff(r.date,t)<28).reduce((a,r)=>a+r.km,0)/4;sheet(`<form id="fp"><h2>Nuovo piano</h2>${F('pn','Nome della gara',`value="${esc(o.name)}" maxlength="40"`)}<div class="g2"><label class="f" for="pg">Distanza<select id="pg"><option value="5">5 km</option><option value="10">10 km</option><option value="21" selected>Mezza maratona</option></select></label>${F('pd','Data',`type="date" required min="${add(t,28)}" max="${add(t,182)}" value="${o.date}"`)}${F('pt','Tempo obiettivo (h:mm:ss)',`required value="1:34:00"`)}${F('pk','Km a settimana ora',`type="number" min="10" max="120" required value="${Math.max(Math.round(l),o.km)}"`)}<label class="f" for="pu">Uscite a settimana<select id="pu"><option>3</option><option>4</option><option selected>5</option><option>6</option></select></label><label class="f" for="pl">Giorno del lungo<select id="pl"><option value="5">Sabato</option><option value="6" selected>Domenica</option></select></label></div><p class="mut">I km crescono del 7% a settimana fino a un mese dalla gara, con uno scarico ogni quattro, e calano nelle ultime due settimane. Con 4 uscite ne hai una veloce, due lente e il lungo.</p><p id="er" role="alert"></p>${foot('Crea piano')}</form>`);
  $('pg').value=o.goal;$('pt').value=dur(o.time);$('pu').value=o.days;$('pl').value=o.long;
  $('pg').onchange=()=>{$('pt').value={5:'20:30',10:'42:30',21:'1:34:00'}[$('pg').value]};
  $('fp').onsubmit=e=>{e.preventDefault();const a=$('pt').value.split(':').map(Number),g=+$('pg').value,T=a.length===3?a[0]*3600+a[1]*60+a[2]:a.length===2?a[0]*60+a[1]:NaN,pp=T/KM[g];if(!(pp>165&&pp<600))return $('er').textContent='Controlla il tempo: per la mezza scrivi 1:34:00, per i 10 km 42:30.';shut();selW=null;change('Piano creato',()=>{S.plan=makePlan({goal:g,date:$('pd').value,time:T,km:+$('pk').value,days:+$('pu').value,long:+$('pl').value,name:$('pn').value.trim()})})}};
