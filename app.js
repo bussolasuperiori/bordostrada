@@ -1,5 +1,5 @@
-import {archivio,mappe,salute} from './servizi.js?v=3';
-const VERSIONE=3; // da alzare a ogni pubblicazione, anche in index.html e sw.js
+import {archivio,mappe,salute} from './servizi.js?v=4';
+const VERSIONE=4; // da alzare a ogni pubblicazione, anche in index.html e sw.js
 // Tutta l'interfaccia. I dati personali non stanno qui: arrivano dall'archivio (servizi.js).
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const DAY=864e5,p2=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),dt=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)},add=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)},diff=(a,b)=>Math.round((dt(b)-dt(a))/DAY);
@@ -43,19 +43,22 @@ function salvaCorse(){const ora={};for(const r of S.runs){const j=JSON.stringify
 let tt;function toast(m,undo){const t=$('toast');t.hidden=false;t.firstChild.textContent=m;t.lastChild.hidden=!undo;t.lastChild.onclick=()=>{undo();t.hidden=true;draw()};clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,6000)}
 const change=(m,f)=>{const old=JSON.stringify(S);f();save();draw();if(m)toast(m,()=>{S=JSON.parse(old);save()})};
 // ---------- import
-function parse(txt){const x=new DOMParser().parseFromString(txt.trim(),'text/xml');if(x.querySelector('parsererror'))throw 0;const g=(e,n)=>e.getElementsByTagNameNS('*',n)[0]?.textContent;
+// info (da Google Health): pause = [[inizio,fine],...] in ms, attivo = secondi senza pause.
+function parse(txt,info={}){const x=new DOMParser().parseFromString(txt.trim(),'text/xml');if(x.querySelector('parsererror'))throw 0;const g=(e,n)=>e.getElementsByTagNameNS('*',n)[0]?.textContent;
  let P=[...x.getElementsByTagNameNS('*','Trackpoint')].map(e=>({t:Date.parse(g(e,'Time')),la:+g(e,'LatitudeDegrees'),lo:+g(e,'LongitudeDegrees'),el:parseFloat(g(e,'AltitudeMeters')),m:parseFloat(g(e,'DistanceMeters')),h:parseInt(e.getElementsByTagNameNS('*','HeartRateBpm')[0]?.textContent)||0}));
  if(!P.length)P=[...x.getElementsByTagNameNS('*','trkpt')].map(e=>({t:Date.parse(g(e,'time')),la:+e.getAttribute('lat'),lo:+e.getAttribute('lon'),el:parseFloat(g(e,'ele')),m:NaN,h:parseInt(g(e,'hr'))||0}));
  P=P.filter(p=>p.t);if(P.length<2)throw 0;let d=0,prev=null;const useM=P.filter(p=>p.m>=0).length>P.length/2;
  let lastM=0;for(const p of P){const geo=p.la&&p.lo;if(useM){if(p.m>=0)lastM=Math.max(lastM,p.m);p.m=lastM}else{if(geo&&prev){const r=Math.PI/180,a=Math.sin((p.la-prev.la)*r/2)**2+Math.cos(p.la*r)*Math.cos(prev.la*r)*Math.sin((p.lo-prev.lo)*r/2)**2;d+=12742e3*Math.asin(Math.sqrt(a))}p.m=d}if(geo)prev=p}
+ const inizio=P[0].t;let pause=info.pause||[];if(!pause.length)for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],dt=(b.t-a.t)/1e3;if(dt>15&&(b.m-a.m)/dt<.5)pause.push([a.t,b.t])}
+ if(pause.length)for(const p of P){let k=0;for(const[a,b]of pause)if(p.t>a)k+=Math.min(p.t,b)-a;p.t-=k}
  let T=(P.at(-1).t-P[0].t)/1e3,km=P.at(-1).m/1e3;if(km<.3)throw 0;const lap=n=>[...x.getElementsByTagNameNS('*','Lap')].reduce((a,l)=>a+(parseFloat([...l.children].find(c=>c.localName===n)?.textContent)||0),0),lm=lap('DistanceMeters')/1e3,ls=lap('TotalTimeSeconds');
- if(lm/km>.9&&lm/km<1.1){const f=lm/km;P.forEach(p=>p.m*=f);km=lm}if(ls/T>.5&&ls/T<1.1)T=ls;
+ if(lm/km>.9&&lm/km<1.1){const f=lm/km;P.forEach(p=>p.m*=f);km=lm}if(info.attivo)T=info.attivo;else if(!pause.length&&ls/T>.5&&ls/T<1.1)T=ls;
  const ser=[];{const n=110;let j=0;for(let i=0;i<=n;i++){const t=km*1e3*i/n;while(j<P.length-1&&P[j].m<t)j++;const a=P[Math.max(0,j-6)],b=P[Math.min(P.length-1,j+6)];ser.push([+(t/1e3).toFixed(2),b.m>a.m?Math.round((b.t-a.t)/(b.m-a.m)):0,P[j].h,P[j].el===P[j].el?+P[j].el.toFixed(1):null])}}
  const sp=[];let a=P[0],hs=0,hd=0,ht=[0,0,0];const hz={};let up=0,ref=null,sm=[];
  for(let i=1;i<P.length;i++){const p=P[i],q=P[i-1],s=Math.min(30,(p.t-q.t)/1e3);if(p.h){hs+=p.h*s;hd+=s;hz[p.h]=(hz[p.h]||0)+s}if(p.el===p.el){sm.push(p.el);if(sm.length>7)sm.shift();const v=sm.reduce((x,y)=>x+y,0)/sm.length;if(ref===null)ref=v;if(v-ref>2){up+=v-ref;ref=v}else if(v<ref)ref=v}
   while(p.m>=(sp.length+1)*1e3){const tgt=(sp.length+1)*1e3,f=p.m>q.m?(tgt-q.m)/(p.m-q.m):1,tc=q.t+(p.t-q.t)*Math.max(0,f);sp.push({s:(tc-(a.tc??a.t))/1e3,h:hd?Math.round(hs/hd):0,e:0});a={tc};hs=hd=0}}
  const geo=P.filter(p=>p.la&&p.lo),st=Math.max(1,Math.ceil(geo.length/120)),H=Object.entries(hz).map(([h,s])=>[+h,s]),tot=H.reduce((x,y)=>x+y[1],0),D=new Date(P[0].t);
- return{id:'t'+P[0].t,ser,mh:Math.max(...P.map(p=>p.h)),dev:x.getElementsByTagNameNS('*','Creator')[0]?.getElementsByTagNameNS('*','Name')[0]?.textContent||'',date:iso(D),km:+km.toFixed(2),s:T,sp,pts:geo.filter((_,i)=>i%st===0||i===geo.length-1).map(p=>[+p.la.toFixed(5),+p.lo.toFixed(5)]),up:Math.round(up),hr:tot?Math.round(H.reduce((x,y)=>x+y[0]*y[1],0)/tot):0,hz:H,n:'Corsa'}}
+ return{pz:1,id:'t'+inizio,ser,mh:Math.max(...P.map(p=>p.h)),dev:x.getElementsByTagNameNS('*','Creator')[0]?.getElementsByTagNameNS('*','Name')[0]?.textContent||'',date:iso(D),km:+km.toFixed(2),s:T,sp,pts:geo.filter((_,i)=>i%st===0||i===geo.length-1).map(p=>[+p.la.toFixed(5),+p.lo.toFixed(5)]),up:Math.round(up),hr:tot?Math.round(H.reduce((x,y)=>x+y[0]*y[1],0)/tot):0,hz:H,n:'Corsa'}}
 $('imp').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const fs=[...e.target.files];let ok=0,dup=0,bad=0;const add=[];for(const f of fs){try{const r=parse(await f.text());if(S.runs.some(x=>x.id===r.id)||add.some(x=>x.id===r.id))dup++;else{add.push(r);ok++}}catch(_){bad++}}e.target.value='';
  const m=`${ok} ${ok===1?'corsa importata':'corse importate'}${dup?`, ${dup} già presenti`:''}${bad?`, ${bad} file non leggibili (servono TCX o GPX)`:''}`;ok?change(m,()=>{S.runs=S.runs.concat(add)}):toast(m)};
@@ -182,10 +185,10 @@ archivio.avvia({
  errore:m=>toast(m)});
 function applica(k,j){const v=JSON.parse(j);PARTI[k]?.forEach((c,i)=>{if(v[i]!=null)S[c]=v[i]})}
 // ---------- sincronizzazione con Google Health
-$('sinc').onclick=async()=>{const b=$('sinc');if(!archivio.email)return toast('La sincronizzazione parte dopo il collegamento a Firebase');b.disabled=true;const nuove=[],aggiungi=(m,tutte)=>change(m,()=>{S.runs=S.runs.concat(nuove.filter(r=>!S.runs.some(x=>x.id===r.id)));if(tutte)S.sync=today()});
- try{const note=new Set([...S.runs.map(r=>r.id),...(S.tolte||[])]),inizio=[...note].map(i=>+i.slice(1)).filter(Boolean),dal=S.sync?add(S.sync,-7):null;
-  const fatte=await salute.corse({dal,gia:t=>inizio.some(x=>Math.abs(x-t)<12e4),leggi:parse,nota:m=>toast(m),una:r=>nuove.push(r)});
-  aggiungi(nuove.length?`${nuove.length} ${nuove.length===1?'corsa nuova':'corse nuove'}${fatte.saltate?`, ${fatte.saltate} non leggibili`:''}`:fatte.saltate?`${fatte.saltate} corse non leggibili`:'Nessuna corsa nuova',!fatte.saltate)
+$('sinc').onclick=async()=>{const b=$('sinc');if(!archivio.email)return toast('La sincronizzazione parte dopo il collegamento a Firebase');b.disabled=true;const quando=id=>+String(id).slice(1),nuove=[],aggiungi=(m,tutte)=>change(m,()=>{nuove.forEach((r,i)=>{const v=S.runs.find(x=>Math.abs(quando(x.id)-quando(r.id))<12e4);if(v?.pts.length&&!r.pts.length)nuove[i]={...v,s:r.s,hr:r.hr||v.hr,pz:1}});S.runs=S.runs.filter(x=>!nuove.some(r=>Math.abs(quando(x.id)-quando(r.id))<12e4)).concat(nuove);if(tutte){S.runs.forEach(r=>r.pz=1);S.sync=today()}});
+ try{const vecchie=S.runs.filter(r=>!r.pz),note=[...S.runs.filter(r=>r.pz).map(r=>r.id),...(S.tolte||[])].map(quando).filter(Boolean),dal=S.sync&&!vecchie.length?add(S.sync,-7):null;
+  const fatte=await salute.corse({dal,gia:t=>note.some(x=>Math.abs(x-t)<12e4),leggi:parse,nota:m=>toast(m),una:r=>nuove.push(r)});
+  aggiungi(nuove.length?`${nuove.length} ${nuove.length===1?'corsa letta':'corse lette'}${fatte.saltate?`, ${fatte.saltate} non leggibili`:''}`:fatte.saltate?`${fatte.saltate} corse non leggibili`:'Nessuna corsa nuova',!fatte.saltate)
  }catch(e){if(nuove.length)aggiungi(`${nuove.length} corse salvate, poi: ${salute.errore(e)}`,false);else toast(salute.errore(e)+` (v${VERSIONE})`)}b.disabled=false};
 addEventListener('resize',ridisegna);
 if('serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});

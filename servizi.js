@@ -81,6 +81,15 @@ function dalRiassunto(e, t) {
 }
 // Niente alt=media: Google non lo consente alle pagine web. Il JSON contiene lo stesso TCX, come testo o in base64.
 const testoTcx = t => /^\s*</.test(t || '') ? t : new TextDecoder().decode(Uint8Array.from(atob((t || '').replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
+const pauseDi = e => {
+  const out = []; let da = 0;
+  for (const x of [...(e.exerciseEvents || [])].sort((a, b) => Date.parse(a.eventTime) - Date.parse(b.eventTime))) {
+    const t = Date.parse(x.eventTime);
+    if (/PAUSE$/.test(x.exerciseEventType)) da ||= t;
+    else if (/RESUME$|STOP$/.test(x.exerciseEventType) && da) { if (t > da) out.push([da, t]); da = 0; }
+  }
+  return out;
+};
 export const salute = {
   async corse({dal, gia, leggi, nota, una}) {
     await permesso();
@@ -94,9 +103,11 @@ export const salute = {
         nota(`Leggo la corsa ${++viste}…`);
         let r = null;
         try { const risposta = await chiedi(`${p.name}:exportExerciseTcx?partialData=true`).catch(x => { throw x instanceof TypeError && navigator.onLine ? {blocco: 1} : x; });
-          r = leggi(testoTcx((await risposta.json()).tcxData)); }
+          r = leggi(testoTcx((await risposta.json()).tcxData), {attivo: parseFloat(e.activeDuration) || 0, pause: pauseDi(e)}); }
         catch (x) { if (x?.stato === 401 || x?.stato === 403 || x?.blocco || x instanceof TypeError) throw x; r = dalRiassunto(e, t); }
         if (!r) { saltate++; continue; }
+        // dove Google dà il totale, si usa il suo: così i numeri coincidono con Google Health
+        const gm = e.metricsSummary || {}; if (+gm.averageHeartRateBeatsPerMinute > 0) r.hr = Math.round(gm.averageHeartRateBeatsPerMinute); r.pz = 1;
         const su = e.metricsSummary?.elevationGainMillimeters; if (su > 0) r.up = Math.round(su / 1e3);
         if (e.exerciseType === 'TRAIL_RUN') r.n = 'Trail'; if (e.exerciseType === 'TREADMILL') r.n = 'Tapis roulant';
         una(r);
