@@ -79,6 +79,8 @@ function dalRiassunto(e, t) {
   const d = new Date(t), h = +m.averageHeartRateBeatsPerMinute || 0;
   return {id: 't' + t, date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, km: +km.toFixed(2), s, sp: [], pts: [], up: 0, hr: Math.round(h), hz: h ? [[Math.round(h), s]] : [], dev: '', n: 'Corsa'};
 }
+// Niente alt=media: Google non lo consente alle pagine web. Il JSON contiene lo stesso TCX, come testo o in base64.
+const testoTcx = t => /^\s*</.test(t || '') ? t : new TextDecoder().decode(Uint8Array.from(atob((t || '').replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
 export const salute = {
   async corse({dal, gia, leggi, nota, una}) {
     await permesso();
@@ -91,7 +93,7 @@ export const salute = {
         if (!t || !TIPI.includes(e.exerciseType) || gia(t)) continue;
         nota(`Leggo la corsa ${++viste}…`);
         let r = null;
-        try { r = leggi(await (await chiedi(`${p.name}:exportExerciseTcx?alt=media&partialData=true`)).text()); }
+        try { r = leggi(testoTcx((await (await chiedi(`${p.name}:exportExerciseTcx?partialData=true`)).json()).tcxData)); }
         catch (x) { if (x?.stato === 401 || x?.stato === 403 || x instanceof TypeError) throw x; r = dalRiassunto(e, t); }
         if (!r) { saltate++; continue; }
         const su = e.metricsSummary?.elevationGainMillimeters; if (su > 0) r.up = Math.round(su / 1e3);

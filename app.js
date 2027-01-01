@@ -181,10 +181,10 @@ archivio.avvia({
  errore:m=>toast(m)});
 function applica(k,j){const v=JSON.parse(j);PARTI[k]?.forEach((c,i)=>{if(v[i]!=null)S[c]=v[i]})}
 // ---------- sincronizzazione con Google Health
-$('sinc').onclick=async()=>{const b=$('sinc');if(!archivio.email)return toast('La sincronizzazione parte dopo il collegamento a Firebase');b.disabled=true;
- try{const note=new Set([...S.runs.map(r=>r.id),...(S.tolte||[])]),inizio=[...note].map(i=>+i.slice(1)).filter(Boolean),dal=S.sync?add(S.sync,-7):null,nuove=[];
+$('sinc').onclick=async()=>{const b=$('sinc');if(!archivio.email)return toast('La sincronizzazione parte dopo il collegamento a Firebase');b.disabled=true;const nuove=[],aggiungi=(m,tutte)=>change(m,()=>{S.runs=S.runs.concat(nuove.filter(r=>!S.runs.some(x=>x.id===r.id)));if(tutte)S.sync=today()});
+ try{const note=new Set([...S.runs.map(r=>r.id),...(S.tolte||[])]),inizio=[...note].map(i=>+i.slice(1)).filter(Boolean),dal=S.sync?add(S.sync,-7):null;
   const fatte=await salute.corse({dal,gia:t=>inizio.some(x=>Math.abs(x-t)<12e4),leggi:parse,nota:m=>toast(m),una:r=>nuove.push(r)});
-  change(nuove.length?`${nuove.length} ${nuove.length===1?'corsa nuova':'corse nuove'}${fatte.saltate?`, ${fatte.saltate} non leggibili`:''}`:fatte.saltate?`${fatte.saltate} corse non leggibili`:'Nessuna corsa nuova',()=>{S.runs=S.runs.concat(nuove.filter(r=>!S.runs.some(x=>x.id===r.id)));if(!fatte.saltate)S.sync=today()})
- }catch(e){toast(salute.errore(e))}b.disabled=false};
+  aggiungi(nuove.length?`${nuove.length} ${nuove.length===1?'corsa nuova':'corse nuove'}${fatte.saltate?`, ${fatte.saltate} non leggibili`:''}`:fatte.saltate?`${fatte.saltate} corse non leggibili`:'Nessuna corsa nuova',!fatte.saltate)
+ }catch(e){if(nuove.length)aggiungi(`${nuove.length} corse salvate, poi: ${salute.errore(e)}`,false);else toast(salute.errore(e))}b.disabled=false};
 addEventListener('resize',ridisegna);
-if('serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js');
+if('serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
