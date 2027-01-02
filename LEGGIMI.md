@@ -36,6 +36,7 @@ Indirizzo: https://bussolasuperiori.github.io/bordostrada/
 ## File
 
 - `app.js` interfaccia e piano di allenamento
+- `coach.js` giudizi sulle corse, settimana e riepilogo (regole fisse, nessun servizio esterno)
 - `servizi.js` accesso, archivio, Google Health, mappe
 - `config.js` valori del progetto
 - `firestore.rules` regole di accesso ai dati

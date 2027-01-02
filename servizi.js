@@ -148,18 +148,22 @@ const lungo = P => P.reduce((a, p, i) => i ? a + metri(P[i - 1], p) : 0, 0);
 // Toglie i tratti di andata e ritorno sulla stessa strada, che nascono quando un punto cade in una via chiusa.
 const senzaVicoli = P => { const o = []; for (const p of P) { const a = o.at(-1), b = o.at(-2); if (a && metri(a, p) < .5) continue; if (b && metri(b, p) < .5) o.pop(); else o.push(p); } return o; };
 const attesa = ms => new Promise(r => setTimeout(r, ms));
+let ultima = 0; // rispetta il limite di una richiesta al secondo
+const osrm = async via => { const t = ultima + 1100 - Date.now(); if (t > 0) { ultima += 1100; await attesa(t); } else ultima = Date.now(); return fetch(`https://routing.openstreetmap.de/routed-foot/route/v1/foot/${via}?overview=full&geometries=geojson&continue_straight=true`); };
+const punto = p => p[1].toFixed(5) + ',' + p[0].toFixed(5);
 
 export const mappe = {
-  attive: true,
+  attive: true, lungo,
   async corsa(el, pts) {
     await libreria(); if (!el.isConnected) return;
     const P = pts.map(p => [p[0], p[1]]), m = crea(el, {dragging: !L.Browser.mobile, scrollWheelZoom: false}), l = linea(m, P);
     m.fitBounds(l.getBounds(), {padding: [24, 24]}); cerchio(m, P.at(-1), '#1b1a17'); cerchio(m, P[0], '#1f9d55');
   },
-  async disegna(el, P, giro, suTocco) {
+  async disegna(el, P, giro, suTocco, mano) {
     await libreria(); tocca = suTocco;
     if (!mappa) { mappa = crea(el, {}); mappa.setView([45.65, 8.79], 11); mappa.on('click', e => tocca([e.latlng.lat, e.latlng.lng])); }
     mappa.invalidateSize(); segni.forEach(s => s.remove()); segni = [];
+    if (mano) { if (giro?.linea.length > 1) segni.push(linea(mappa, giro.linea)); mano.p.forEach((p, i) => segni.push(cerchio(mappa, p, i ? '#e8500f' : '#1f9d55'))); return; }
     if (giro) { const l = linea(mappa, giro.linea); segni = [l, cerchio(mappa, giro.linea[0], '#1f9d55')]; mappa.fitBounds(l.getBounds(), {padding: [24, 24]}); }
     else if (P) { segni = [cerchio(mappa, P[0], '#1f9d55')]; mappa.setView(P[0], 13); }
   },
@@ -167,9 +171,7 @@ export const mappe = {
   async anello(punti, km, scala) {
     let f = 1, migliore = null;
     for (let i = 0; i < 4; i++) {
-      if (i) await attesa(1100);
-      scala(f); const P = punti(), via = [...P, P[0]].map(p => p[1].toFixed(5) + ',' + p[0].toFixed(5)).join(';');
-      const r = await fetch(`https://routing.openstreetmap.de/routed-foot/route/v1/foot/${via}?overview=full&geometries=geojson&continue_straight=true`);
+      scala(f); const P = punti(), r = await osrm([...P, P[0]].map(punto).join(';'));
       if (!r.ok && r.status !== 400) { if (migliore) break; throw {mappe: r.status}; }
       const x = r.ok && (await r.json()).routes?.[0]; if (!x) { if (migliore) break; throw {vuoto: 1}; }
       const linea = senzaVicoli(x.geometry.coordinates.map(c => [c[1], c[0]])), g = {km: lungo(linea) / 1e3, f, linea}, err = Math.abs(g.km - km) / km;
@@ -180,6 +182,8 @@ export const mappe = {
     if (!migliore) throw {vuoto: 1};
     scala(migliore.f); return migliore;
   },
+  // Strada a piedi tra due punti, per i percorsi disegnati a mano.
+  async strada(a, b) { const r = await osrm([a, b].map(punto).join(';')); if (!r.ok) throw r.status === 400 ? {vuoto: 1} : {mappe: r.status}; const x = (await r.json()).routes?.[0]; if (!x || x.geometry.coordinates.length < 2) throw {vuoto: 1}; return x.geometry.coordinates.map(c => [c[1], c[0]]); },
   // Punti equidistanti lungo il giro: Google Maps ne accetta al massimo 9.
   tappe(linea, n = 8) { const T = lungo(linea), o = []; let d = 0; for (let i = 1; i < linea.length && o.length < n; i++) { d += metri(linea[i - 1], linea[i]); if (d >= T * (o.length + 1) / (n + 1)) o.push(linea[i]); } return o; },
   errore: e => e?.vuoto ? 'Nessuna strada trovata: cambia direzione o partenza' : e?.mappe === 429 ? 'Troppe richieste: riprova tra un minuto' : navigator.onLine ? 'Mappa non disponibile: riprova tra poco' : 'Nessuna connessione: la mappa torna con la rete',

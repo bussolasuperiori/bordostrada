@@ -4,7 +4,7 @@
 <title>Bordostrada</title>
 <meta name="theme-color" content="#c2410c"><meta name="color-scheme" content="only light"><meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="icone/icona.svg"><link rel="apple-touch-icon" href="icone/icona-180.png">
-<link rel="stylesheet" href="stile.css?v=8">
+<link rel="stylesheet" href="stile.css?v=10">
 </head><body>
 <div id="entra" hidden></div>
 <div id="app" hidden>
@@ -13,6 +13,7 @@
  <div class="band"><h1 id="day"></h1><p id="todo"></p></div>
  <section class="in"><div class="row sp"><h2>La tua settimana</h2><span class="chip" id="cd"></span></div><svg id="ridge" role="img" aria-label="Chilometri della settimana, giorno per giorno"></svg></section>
  <section class="in sess" id="today"></section>
+ <section class="in sess" id="coach"></section>
  <section class="in"><div class="row sp"><h2 id="mt"></h2><span class="n mut" id="mc"></span></div><div id="meals"></div><div class="row" style="margin-top:14px"><button id="flip">Scambia pranzo e cena</button><button id="swd">Cambia giornata</button></div><p class="mut" id="tip" style="margin-top:12px"></p></section>
  <div id="feed"></div>
 </div>
@@ -25,16 +26,18 @@
 </div>
 <div class="view" id="v-piano" hidden>
  <section class="in top"><div class="row sp"><h1>Piano</h1><button class="go" id="newp">Nuovo piano</button></div><p id="pinfo" style="margin-top:8px"></p><div class="weeks" id="weeks"></div></section>
+ <section class="in" id="prev"></section>
  <section class="in"><div class="row sp"><h2 id="wt"></h2><span class="mut" id="wkm"></span></div><div id="wd"></div></section>
 </div>
 <div class="view" id="v-percorsi" hidden>
  <section class="in top"><h1>Percorsi</h1><svg id="loop" role="img" aria-label="Schema dell'anello"></svg><div id="gmap" hidden></div>
  <p class="mut" id="rinfo" role="status"></p></section>
- <section class="in" style="display:grid;gap:16px"><label class="f" for="rk"><span>Distanza: <span class="n" id="rkl"></span></span><input type="range" id="rk" min="4" max="24" step="1"></label>
+ <section class="in" style="display:grid;gap:16px"><div class="g2" role="group" aria-label="Come creare il percorso"><button id="mA" aria-pressed="true">Lo crea l’app</button><button id="mM" aria-pressed="false">Lo disegno io</button></div><div id="auto" style="display:grid;gap:16px"><label class="f" for="rk"><span>Distanza: <span class="n" id="rkl"></span></span><input type="range" id="rk" min="4" max="24" step="1"></label>
  <div class="g2"><label class="f" for="rs">Partenza<select id="rs"></select></label><label class="f" for="rd">Direzione<select id="rd"><option value="0">Nord</option><option value="90">Est</option><option value="180">Sud</option><option value="270">Ovest</option></select></label></div>
- <label class="f" for="rc" id="rcw" hidden>Coordinate (tocca la mappa o incollale)<input id="rc" placeholder="45.6453, 8.7710"></label>
+ <label class="f" for="rc" id="rcw" hidden>Coordinate (tocca la mappa o incollale)<input id="rc" placeholder="45.6453, 8.7710"></label></div>
+ <div class="row" id="mano" hidden><button id="mu">Togli ultimo punto</button><button id="mr">Torna alla partenza</button><button id="mz">Ricomincia</button></div>
  <div class="row"><button class="go" id="calc" hidden>Calcola percorso</button><a class="a" id="gm" target="_blank" rel="noopener">Apri in Google Maps</a><button id="sr">Salva percorso</button></div><p class="mut"><small>Per calcolare le strade, i punti del giro vanno al server di OpenStreetMap. Se parti da casa, tocca un punto vicino.</small></p></section>
- <section class="in"><h2>Salvati</h2><div id="routes"></div></section>
+ <section class="in"><div class="row sp"><h2>Salvati</h2><button id="ip">Importa percorso</button></div><p class="mut" style="margin-top:8px"><small>Accetta file GPX, per esempio quelli scaricati dal sito di Strava.</small></p><input type="file" id="fg" accept=".gpx,.xml,application/gpx+xml" hidden><div id="routes"></div></section>
 </div>
 <div class="view" id="v-salute" hidden>
  <section class="in top"><div class="row sp"><h1>Salute</h1><button class="go" id="addw2">Registra peso</button></div><div class="kp" id="bk"></div><svg id="wc" style="width:100%;height:210px;display:block" role="img" aria-label="Andamento del peso"></svg><p class="mut"><small>I punti sono le pesate, la linea è la media dei 7 giorni: conta la linea.</small></p></section>
@@ -48,5 +51,5 @@
 <div id="toast" role="status" hidden><span></span><button>Annulla</button></div>
 <dialog id="dlg"></dialog>
 <input type="file" id="dati" accept=".json,application/json" hidden>
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=10"></script>
 </body></html>
